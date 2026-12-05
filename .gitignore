@@ -1,1 +1,31 @@
+# Cursor / IDE
 .cursor/
+.idea/
+.vscode/
+
+# Secrets
+.env
+.env.*
+!.env.example
+!.env*.example
+
+# Dependencies & native builds
+node_modules/
+.expo/
+dist/
+web-build/
+android/app/build/
+ios/build/
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
