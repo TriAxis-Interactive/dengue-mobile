@@ -38,6 +38,23 @@ function formatDateTime(iso?: string | null): string {
   return date.toLocaleString();
 }
 
+function formatScorerName(extras?: Record<string, unknown>): string | null {
+  const scorer = extras?.scorer;
+  if (typeof scorer !== "string" || !scorer) {
+    return null;
+  }
+  switch (scorer) {
+    case "torch_v1":
+      return "MobileNetV3 (torch_v1)";
+    case "sklearn_v1":
+      return "RGB Histogram (sklearn_v1)";
+    case "heuristic_v0":
+      return "Heuristic (heuristic_v0)";
+    default:
+      return scorer;
+  }
+}
+
 /**
  * Displays canonical report details, backend-mediated photo, and eventual CNN analysis.
  */
@@ -266,6 +283,21 @@ export function ReportDetailScreen({
                     {report.cnn.modelVersion}
                   </Text>
                 </View>
+
+                {formatScorerName(report.cnn.extras) ? (
+                  <View style={styles.rowBetween}>
+                    <Text
+                      style={[typography.body, { color: colors.textSecondary }]}
+                    >
+                      Scorer
+                    </Text>
+                    <Text
+                      style={[typography.caption, { color: colors.textMuted }]}
+                    >
+                      {formatScorerName(report.cnn.extras)}
+                    </Text>
+                  </View>
+                ) : null}
 
                 <View style={styles.rowBetween}>
                   <Text

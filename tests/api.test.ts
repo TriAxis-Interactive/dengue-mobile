@@ -6,6 +6,7 @@ import {
   clearAuthToken,
   createReport,
   getAuthToken,
+  getForecastByDistrict,
   getHealth,
   getReady,
   getReport,
@@ -221,6 +222,49 @@ describe("dengue-backend API client", () => {
     assert.equal(
       calls[2].url,
       "http://localhost:8000/v1/forecasts?districtCode=COL&horizonDays=14&pageSize=100",
+    );
+  });
+
+  it("fetches single-district forecast via GET /forecasts/{districtCode} and handles 404", async () => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = "http://localhost:8000/v1";
+    const calls = stubFetch((url) => {
+      if (url.includes("/forecasts/COL")) {
+        return new Response(
+          JSON.stringify({
+            districtCode: "COL",
+            horizonDays: 7,
+            riskLevel: "high",
+            predictedIncidence: 42.5,
+            confidenceLow: 28,
+            confidenceHigh: 59,
+            modelVersion: "forecast-hybrid-h1-covidexcl-2026.12.10",
+            generatedAt: "2026-12-10T12:00:00.000Z",
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          code: "not_found",
+          message: "No forecast for districtCode=KIL horizonDays=7",
+        }),
+        { status: 404 },
+      );
+    });
+
+    const colForecast = await getForecastByDistrict("COL", 7);
+    assert.equal(colForecast.districtCode, "COL");
+    assert.equal(colForecast.horizonDays, 7);
+    assert.equal(colForecast.confidenceLow, 28);
+    assert.equal(colForecast.confidenceHigh, 59);
+    assert.equal(
+      calls[0].url,
+      "http://localhost:8000/v1/forecasts/COL?horizonDays=7",
+    );
+
+    await assert.rejects(
+      () => getForecastByDistrict("KIL", 7),
+      (err: unknown) => err instanceof ApiClientError && err.status === 404,
     );
   });
 

@@ -97,7 +97,7 @@ export function useOfflineQueue(
     if (!enabled) {
       return;
     }
-    let previousState: AppStateStatus = AppState.currentState;
+    let previousState: string | null | undefined = AppState.currentState;
     const subscription = AppState.addEventListener(
       "change",
       (nextState: AppStateStatus) => {

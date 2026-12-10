@@ -5,6 +5,7 @@ import type {
   CnnAnalysis,
   CreateReportInput,
   DistrictCode,
+  Forecast,
   ForecastListResponse,
   HealthResponse,
   Report,
@@ -344,6 +345,19 @@ export function listForecasts(
 
   return requestJson<ForecastListResponse>(
     `/forecasts${query}`,
+    { method: "GET" },
+    options,
+  );
+}
+
+export function getForecastByDistrict(
+  districtCode: DistrictCode,
+  horizonDays = 7,
+  options?: RequestOptions,
+): Promise<Forecast> {
+  const query = buildQuery({ horizonDays });
+  return requestJson<Forecast>(
+    `/forecasts/${encodeURIComponent(districtCode)}${query}`,
     { method: "GET" },
     options,
   );

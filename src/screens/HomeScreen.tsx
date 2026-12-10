@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,9 +13,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/Button";
+import { DistrictPickerModal } from "../components/DistrictPickerModal";
 import { ReportCard } from "../components/ReportCard";
 import {
   ApiClientError,
+  getApiBaseUrl,
+  getForecastByDistrict,
   getHealth,
   listAlerts,
   listForecasts,
@@ -27,6 +31,7 @@ import {
   getRiskLevelText,
   type Alert,
   type AlertLevel,
+  type DistrictCode,
   type Forecast,
   type HealthResponse,
   type Report,
@@ -82,6 +87,9 @@ function getAlertColors(
   }
 }
 
+const FORECAST_HORIZONS = [7, 14, 28] as const;
+type ForecastHorizonDays = (typeof FORECAST_HORIZONS)[number];
+
 interface DashboardSnapshot {
   health: HealthResponse | null;
   healthError: boolean;
@@ -94,11 +102,27 @@ interface DashboardSnapshot {
   reportsError: string | null;
 }
 
-async function fetchDashboardSnapshot(): Promise<DashboardSnapshot> {
+async function fetchDashboardSnapshot(
+  horizonDays: ForecastHorizonDays,
+  selectedDistrict: DistrictCode | null,
+): Promise<DashboardSnapshot> {
+  const forecastPromise: Promise<Forecast[]> = selectedDistrict
+    ? getForecastByDistrict(selectedDistrict, horizonDays)
+        .then((item) => [item])
+        .catch((err: unknown) => {
+          if (err instanceof ApiClientError && err.status === 404) {
+            return [];
+          }
+          throw err;
+        })
+    : listForecasts({ horizonDays, page: 1, pageSize: 25 }).then(
+        (res) => res.items,
+      );
+
   const [healthRes, forecastRes, alertsRes, reportsRes] =
     await Promise.allSettled([
       getHealth(),
-      listForecasts({ horizonDays: 14, page: 1, pageSize: 25 }),
+      forecastPromise,
       listAlerts({ page: 1, pageSize: 5 }),
       listReports({ page: 1, pageSize: 3 }),
     ]);
@@ -124,8 +148,7 @@ async function fetchDashboardSnapshot(): Promise<DashboardSnapshot> {
   return {
     health: healthRes.status === "fulfilled" ? healthRes.value : null,
     healthError: healthRes.status !== "fulfilled",
-    forecasts:
-      forecastRes.status === "fulfilled" ? forecastRes.value.items : [],
+    forecasts: forecastRes.status === "fulfilled" ? forecastRes.value : [],
     forecastsError:
       forecastRes.status === "fulfilled"
         ? null
@@ -160,6 +183,12 @@ export function HomeScreen({
 }: HomeScreenProps): React.ReactElement {
   const { colors, layout, radii, shadows, spacing, typography } = useTheme();
 
+  const [horizonDays, setHorizonDays] = useState<ForecastHorizonDays>(7);
+  const [selectedDistrict, setSelectedDistrict] = useState<DistrictCode | null>(
+    null,
+  );
+  const [districtModalOpen, setDistrictModalOpen] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -188,27 +217,51 @@ export function HomeScreen({
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    const snapshot = await fetchDashboardSnapshot();
+    const snapshot = await fetchDashboardSnapshot(
+      horizonDays,
+      selectedDistrict,
+    );
     applySnapshot(snapshot);
-  }, [applySnapshot]);
+  }, [applySnapshot, horizonDays, selectedDistrict]);
 
   const handleRetry = useCallback(async () => {
     setLoading(true);
-    const snapshot = await fetchDashboardSnapshot();
+    const snapshot = await fetchDashboardSnapshot(
+      horizonDays,
+      selectedDistrict,
+    );
     applySnapshot(snapshot);
-  }, [applySnapshot]);
+  }, [applySnapshot, horizonDays, selectedDistrict]);
+
+  const handleSelectHorizon = (nextHorizon: ForecastHorizonDays) => {
+    if (nextHorizon === horizonDays) {
+      return;
+    }
+    setLoading(true);
+    setHorizonDays(nextHorizon);
+  };
+
+  const handleSelectDistrict = (code: DistrictCode | null) => {
+    if (code === selectedDistrict) {
+      return;
+    }
+    setLoading(true);
+    setSelectedDistrict(code);
+  };
 
   useEffect(() => {
     let cancelled = false;
-    void fetchDashboardSnapshot().then((snapshot) => {
-      if (!cancelled) {
-        applySnapshot(snapshot);
-      }
-    });
+    void fetchDashboardSnapshot(horizonDays, selectedDistrict).then(
+      (snapshot) => {
+        if (!cancelled) {
+          applySnapshot(snapshot);
+        }
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [applySnapshot, refreshVersion]);
+  }, [applySnapshot, horizonDays, refreshVersion, selectedDistrict]);
 
   const highlightedForecasts = useMemo(() => {
     return [...forecasts]
@@ -387,7 +440,7 @@ export function HomeScreen({
             </View>
           ) : null}
 
-          {/* District Forecast Overview (from GET /forecasts) */}
+          {/* District Forecast Overview (from GET /forecasts & GET /forecasts/{districtCode}) */}
           <View
             style={[
               styles.card,
@@ -405,9 +458,85 @@ export function HomeScreen({
               <Text style={[typography.h3, { color: colors.textPrimary }]}>
                 District risk outlook
               </Text>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>
-                14-day horizon
-              </Text>
+              <Pressable
+                onPress={() => setDistrictModalOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Filter forecast by district"
+                style={({ pressed }) => [
+                  styles.filterPill,
+                  {
+                    minHeight: 36,
+                    backgroundColor: selectedDistrict
+                      ? colors.primarySoft
+                      : colors.background,
+                    borderColor: selectedDistrict
+                      ? colors.primaryBorder
+                      : colors.borderStrong,
+                    borderRadius: radii.pill,
+                    paddingHorizontal: spacing.sm,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    typography.caption,
+                    {
+                      color: selectedDistrict
+                        ? colors.primaryDark
+                        : colors.textSecondary,
+                      fontWeight: "600",
+                    },
+                  ]}
+                >
+                  {selectedDistrict ? selectedDistrict : "All districts"}
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Horizon switcher matching dengue-ml exports (7d, 14d, 28d) */}
+            <View
+              style={[
+                styles.horizonRow,
+                { marginTop: spacing.sm, gap: spacing.xs },
+              ]}
+            >
+              {FORECAST_HORIZONS.map((days) => {
+                const active = horizonDays === days;
+                return (
+                  <Pressable
+                    key={days}
+                    onPress={() => handleSelectHorizon(days)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.horizonPill,
+                      {
+                        minHeight: 40,
+                        backgroundColor: active
+                          ? colors.primary
+                          : colors.background,
+                        borderColor: active ? colors.primary : colors.border,
+                        borderRadius: radii.pill,
+                        paddingHorizontal: spacing.md,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        typography.label,
+                        {
+                          color: active
+                            ? colors.textOnPrimary
+                            : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {days}d
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
             {loading && forecasts.length === 0 ? (
@@ -430,12 +559,20 @@ export function HomeScreen({
                   { color: colors.textSecondary, marginTop: spacing.sm },
                 ]}
               >
-                No forecast batch has been published to the backend yet.
+                {selectedDistrict
+                  ? `No ${horizonDays}-day forecast published yet for ${getDistrictLabel(selectedDistrict)}.`
+                  : `No ${horizonDays}-day forecast batch has been published to the backend yet.`}
               </Text>
             ) : (
               <View style={{ marginTop: spacing.sm, gap: spacing.xs }}>
                 {highlightedForecasts.map((item) => {
                   const riskColors = getRiskColors(item.riskLevel, colors);
+                  const hasBand =
+                    item.confidenceLow !== null &&
+                    item.confidenceLow !== undefined &&
+                    item.confidenceHigh !== null &&
+                    item.confidenceHigh !== undefined;
+
                   return (
                     <View
                       key={`${item.districtCode}-${item.horizonDays}`}
@@ -465,6 +602,9 @@ export function HomeScreen({
                           ]}
                         >
                           Predicted cases: {Math.round(item.predictedIncidence)}
+                          {hasBand
+                            ? ` (Range ${Math.round(item.confidenceLow as number)}–${Math.round(item.confidenceHigh as number)})`
+                            : ""}
                         </Text>
                       </View>
 
@@ -488,6 +628,18 @@ export function HomeScreen({
                     </View>
                   );
                 })}
+
+                <Text
+                  style={[
+                    typography.caption,
+                    { color: colors.textMuted, marginTop: spacing.xxs },
+                  ]}
+                >
+                  Model: {highlightedForecasts[0].modelVersion} ·{" "}
+                  {new Date(
+                    highlightedForecasts[0].generatedAt,
+                  ).toLocaleDateString()}
+                </Text>
               </View>
             )}
           </View>
@@ -678,6 +830,14 @@ export function HomeScreen({
                 >
                   {reportsError}
                 </Text>
+                <Text
+                  style={[
+                    typography.caption,
+                    { color: colors.textMuted, marginTop: spacing.xs },
+                  ]}
+                >
+                  Target API: {getApiBaseUrl()}
+                </Text>
                 <Button
                   title="Retry"
                   variant="secondary"
@@ -729,6 +889,13 @@ export function HomeScreen({
           </View>
         </View>
       </ScrollView>
+
+      <DistrictPickerModal
+        visible={districtModalOpen}
+        selectedCode={selectedDistrict}
+        onSelect={handleSelectDistrict}
+        onClose={() => setDistrictModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -762,6 +929,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  filterPill: {
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  horizonRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  horizonPill: {
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   centerPad: {
     alignItems: "center",
