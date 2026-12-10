@@ -4,18 +4,13 @@ import * as ExpoSplashScreen from "expo-splash-screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { BottomTabBar, type MainTab } from "./src/components/BottomTabBar";
+import { useOfflineQueue } from "./src/hooks/useOfflineQueue";
 import { CameraReportScreen } from "./src/screens/CameraReportScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { ReportDetailScreen } from "./src/screens/ReportDetailScreen";
 import { ReportHistoryScreen } from "./src/screens/ReportHistoryScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
 import { WelcomeScreen } from "./src/screens/WelcomeScreen";
-import {
-  flushOfflineQueue,
-  getQueuedReports,
-  removeQueuedReport,
-  type QueuedReport,
-} from "./src/services/offlineQueue";
 import { ThemeProvider } from "./src/theme";
 import type { Report } from "./src/types/contract";
 
@@ -29,35 +24,28 @@ export default function App(): React.ReactElement {
   const [stage, setStage] = useState<AppStage>("splash");
   const [activeTab, setActiveTab] = useState<MainTab>("home");
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
-  const [queuedReports, setQueuedReports] = useState<QueuedReport[]>([]);
-  const [syncingQueue, setSyncingQueue] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
+
+  const handleQueueSynced = useCallback(() => {
+    setRefreshVersion((prev) => prev + 1);
+  }, []);
+
+  const {
+    queuedReports,
+    syncingQueue,
+    reloadQueue,
+    syncQueue: handleSyncQueue,
+    removeQueued: handleRemoveQueued,
+  } = useOfflineQueue({
+    enabled: stage === "app",
+    onSynced: handleQueueSynced,
+  });
 
   useEffect(() => {
     ExpoSplashScreen.hideAsync().catch(() => {
       // Safe fallback if native splash is already hidden.
     });
   }, []);
-
-  const reloadQueue = useCallback(async () => {
-    const items = await getQueuedReports();
-    setQueuedReports(items);
-  }, []);
-
-  useEffect(() => {
-    if (stage !== "app") {
-      return;
-    }
-    let cancelled = false;
-    void getQueuedReports().then((items) => {
-      if (!cancelled) {
-        setQueuedReports(items);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [stage]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -88,30 +76,6 @@ export default function App(): React.ReactElement {
   const handleGetStarted = useCallback(() => {
     setStage("app");
   }, []);
-
-  const handleSyncQueue = useCallback(async () => {
-    if (syncingQueue) {
-      return;
-    }
-    setSyncingQueue(true);
-    try {
-      const result = await flushOfflineQueue();
-      setQueuedReports(result.failed);
-      if (result.synced.length > 0) {
-        setRefreshVersion((prev) => prev + 1);
-      }
-    } finally {
-      setSyncingQueue(false);
-    }
-  }, [syncingQueue]);
-
-  const handleRemoveQueued = useCallback(
-    async (localId: string) => {
-      await removeQueuedReport(localId);
-      await reloadQueue();
-    },
-    [reloadQueue],
-  );
 
   const handleReportCreated = useCallback((report: Report) => {
     setRefreshVersion((prev) => prev + 1);

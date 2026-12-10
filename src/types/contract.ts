@@ -148,6 +148,13 @@ export const ALERT_LEVELS = ["info", "watch", "warning", "critical"] as const;
 
 export type AlertLevel = (typeof ALERT_LEVELS)[number];
 
+export const ALERT_LEVEL_TEXT: Record<AlertLevel, string> = {
+  info: "Info",
+  watch: "Watch",
+  warning: "Warning",
+  critical: "Critical",
+};
+
 export type HealthStatus = "ok" | "degraded" | "unavailable";
 
 export interface HealthResponse {
@@ -212,6 +219,22 @@ export interface ForecastListResponse {
   pagination: Pagination;
 }
 
+export interface Alert {
+  id: string;
+  level: AlertLevel;
+  districtCode?: DistrictCode | null;
+  title: string;
+  message: string;
+  relatedReportId?: string | null;
+  createdAt: string;
+  expiresAt?: string | null;
+}
+
+export interface AlertListResponse {
+  items: Alert[];
+  pagination: Pagination;
+}
+
 export interface ApiError {
   code: string;
   message: string;
@@ -269,4 +292,8 @@ export function getCnnLabelText(label: CnnLabel): string {
 
 export function getRiskLevelText(level: RiskLevel): string {
   return RISK_LEVEL_TEXT[level];
+}
+
+export function getAlertLevelText(level: AlertLevel): string {
+  return ALERT_LEVEL_TEXT[level];
 }

@@ -1,6 +1,6 @@
-import { Platform } from "react-native";
-
 import type {
+  AlertLevel,
+  AlertListResponse,
   ApiError,
   CnnAnalysis,
   CreateReportInput,
@@ -13,6 +13,25 @@ import type {
 } from "../types/contract";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000/v1";
+
+let currentAuthToken: string | null = null;
+
+/**
+ * Sets an in-memory Bearer JWT for subsequent public API requests.
+ * Never store long-lived secrets or SERVICE_TOKEN here.
+ */
+export function setAuthToken(token: string | null): void {
+  const trimmed = token?.trim();
+  currentAuthToken = trimmed ? trimmed : null;
+}
+
+export function getAuthToken(): string | null {
+  return currentAuthToken;
+}
+
+export function clearAuthToken(): void {
+  currentAuthToken = null;
+}
 
 export interface RequestOptions {
   authToken?: string;
@@ -28,6 +47,13 @@ export interface ListReportsParams {
 export interface ListForecastsParams {
   districtCode?: DistrictCode;
   horizonDays?: number;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ListAlertsParams {
+  districtCode?: DistrictCode;
+  level?: AlertLevel;
   page?: number;
   pageSize?: number;
 }
@@ -106,8 +132,9 @@ function buildHeaders(
     Accept: "application/json",
     ...extra,
   };
-  if (options?.authToken) {
-    headers.Authorization = `Bearer ${options.authToken}`;
+  const token = options?.authToken ?? currentAuthToken;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
   return headers;
 }
@@ -200,6 +227,10 @@ export function getHealth(options?: RequestOptions): Promise<HealthResponse> {
   return requestJson<HealthResponse>("/health", { method: "GET" }, options);
 }
 
+export function getReady(options?: RequestOptions): Promise<HealthResponse> {
+  return requestJson<HealthResponse>("/ready", { method: "GET" }, options);
+}
+
 export async function createReport(
   input: CreateReportInput,
   options?: RequestOptions,
@@ -229,7 +260,7 @@ export async function createReport(
     formData.append("capturedAt", input.capturedAt);
   }
 
-  if (Platform.OS === "web") {
+  if (typeof document !== "undefined") {
     const blobResponse = await fetch(input.photo.uri);
     const blob = await blobResponse.blob();
     formData.append("photo", blob, input.photo.name);
@@ -313,6 +344,29 @@ export function listForecasts(
 
   return requestJson<ForecastListResponse>(
     `/forecasts${query}`,
+    { method: "GET" },
+    options,
+  );
+}
+
+export function listAlerts(
+  params: ListAlertsParams = {},
+  options?: RequestOptions,
+): Promise<AlertListResponse> {
+  const clampedPageSize =
+    params.pageSize !== undefined
+      ? Math.min(100, Math.max(1, params.pageSize))
+      : undefined;
+
+  const query = buildQuery({
+    districtCode: params.districtCode,
+    level: params.level,
+    page: params.page,
+    pageSize: clampedPageSize,
+  });
+
+  return requestJson<AlertListResponse>(
+    `/alerts${query}`,
     { method: "GET" },
     options,
   );

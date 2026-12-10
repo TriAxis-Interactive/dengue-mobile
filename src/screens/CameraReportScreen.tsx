@@ -143,7 +143,7 @@ export function CameraReportScreen({
       accuracyMeters: accuracyMeters ?? undefined,
       districtCode: districtCode ?? undefined,
       notes: notes.trim() ? notes.trim() : undefined,
-      capturedAt: new Date().toISOString(),
+      capturedAt: photo.capturedAt || new Date().toISOString(),
       photo,
     };
 
@@ -158,6 +158,10 @@ export function CameraReportScreen({
         resetForm();
         setQueuedNotice(true);
         onReportQueued();
+      } else if (err instanceof ApiClientError && err.status === 401) {
+        setSubmitError(
+          "Authentication is required by the backend (401). Sign in or provide a valid Bearer token when enabled.",
+        );
       } else {
         setSubmitError(
           err instanceof Error

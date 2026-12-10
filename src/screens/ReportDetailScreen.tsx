@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -11,7 +11,8 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button } from "../components/Button";
-import { getReport, resolveMediaUrl } from "../services/api";
+import { useReportPolling } from "../hooks/useReportPolling";
+import { resolveMediaUrl } from "../services/api";
 import { useTheme } from "../theme";
 import {
   getCnnLabelText,
@@ -47,27 +48,14 @@ export function ReportDetailScreen({
 }: ReportDetailScreenProps): React.ReactElement {
   const { colors, layout, radii, shadows, spacing, typography } = useTheme();
 
-  const [report, setReport] = useState<Report>(initialReport);
-  const [refreshing, setRefreshing] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { report, refreshing, isPolling, errorMessage, refreshNow } =
+    useReportPolling(initialReport, { onReportUpdated });
   const [imageError, setImageError] = useState(false);
 
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
-    setErrorMessage(null);
-    try {
-      const latest = await getReport(report.id);
-      setReport(latest);
-      setImageError(false);
-      onReportUpdated?.(latest);
-    } catch (err) {
-      setErrorMessage(
-        err instanceof Error ? err.message : "Could not refresh report status.",
-      );
-    } finally {
-      setRefreshing(false);
-    }
-  }, [onReportUpdated, report.id]);
+  const handleRefresh = async () => {
+    setImageError(false);
+    await refreshNow();
+  };
 
   const statusMeta = getReportStatusMeta(report.status);
   const photoUri = resolveMediaUrl(report.photoUrl);
@@ -300,6 +288,26 @@ export function ReportDetailScreen({
                   CNN scoring runs asynchronously on the backend after upload.
                   Check back later or tap below to fetch the latest status.
                 </Text>
+
+                {isPolling ? (
+                  <View
+                    style={[
+                      styles.statusPill,
+                      {
+                        alignSelf: "flex-start",
+                        backgroundColor: colors.infoSoft,
+                        borderRadius: radii.pill,
+                        paddingHorizontal: spacing.sm,
+                        paddingVertical: 4,
+                        marginTop: spacing.sm,
+                      },
+                    ]}
+                  >
+                    <Text style={[typography.caption, { color: colors.info }]}>
+                      Auto-checking for analysis updates...
+                    </Text>
+                  </View>
+                ) : null}
 
                 {refreshing ? (
                   <ActivityIndicator

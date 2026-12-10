@@ -26,5 +26,12 @@ module.exports = defineConfig([
       },
     },
   },
+  {
+    files: ["tests/**/*.ts"],
+    rules: {
+      "import/extensions": "off",
+      "import/no-unresolved": "off",
+    },
+  },
   prettierConfig,
 ]);

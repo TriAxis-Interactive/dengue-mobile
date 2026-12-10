@@ -35,6 +35,8 @@ export interface ReportHistoryScreenProps {
   refreshVersion: number;
 }
 
+const HISTORY_PAGE_SIZE = 20;
+
 interface ReportsSnapshot {
   items: Report[];
   total: number;
@@ -43,11 +45,12 @@ interface ReportsSnapshot {
 
 async function fetchReportsSnapshot(
   status: ReportStatus | null,
+  page = 1,
 ): Promise<ReportsSnapshot> {
   try {
     const res = await listReports({
-      page: 1,
-      pageSize: 50,
+      page,
+      pageSize: HISTORY_PAGE_SIZE,
       status: status ?? undefined,
     });
     return {
@@ -67,6 +70,21 @@ async function fetchReportsSnapshot(
   }
 }
 
+function mergeUniqueReports(
+  existing: readonly Report[],
+  incoming: readonly Report[],
+): Report[] {
+  const seen = new Set(existing.map((r) => r.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
 /**
  * Displays submitted citizen reports from dengue-backend and any offline queued payloads.
  */
@@ -84,13 +102,16 @@ export function ReportHistoryScreen({
   const [statusFilter, setStatusFilter] = useState<ReportStatus | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const applySnapshot = useCallback((snapshot: ReportsSnapshot) => {
+  const applyFirstPageSnapshot = useCallback((snapshot: ReportsSnapshot) => {
     setReports(snapshot.items);
     setTotal(snapshot.total);
+    setPage(1);
     setErrorMessage(snapshot.errorMessage);
     setLoading(false);
     setRefreshing(false);
@@ -98,27 +119,52 @@ export function ReportHistoryScreen({
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    const snapshot = await fetchReportsSnapshot(statusFilter);
-    applySnapshot(snapshot);
-  }, [applySnapshot, statusFilter]);
+    const snapshot = await fetchReportsSnapshot(statusFilter, 1);
+    applyFirstPageSnapshot(snapshot);
+  }, [applyFirstPageSnapshot, statusFilter]);
 
   const handleRetry = useCallback(async () => {
     setLoading(true);
-    const snapshot = await fetchReportsSnapshot(statusFilter);
-    applySnapshot(snapshot);
-  }, [applySnapshot, statusFilter]);
+    const snapshot = await fetchReportsSnapshot(statusFilter, 1);
+    applyFirstPageSnapshot(snapshot);
+  }, [applyFirstPageSnapshot, statusFilter]);
+
+  const handleLoadMore = useCallback(async () => {
+    if (loadingMore || loading || reports.length >= total) {
+      return;
+    }
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    const snapshot = await fetchReportsSnapshot(statusFilter, nextPage);
+    if (!snapshot.errorMessage) {
+      setReports((prev) => mergeUniqueReports(prev, snapshot.items));
+      setTotal(snapshot.total);
+      setPage(nextPage);
+    } else {
+      setErrorMessage(snapshot.errorMessage);
+    }
+    setLoadingMore(false);
+  }, [loading, loadingMore, page, reports.length, statusFilter, total]);
+
+  const handleFilterChange = (nextStatus: ReportStatus | null) => {
+    if (nextStatus === statusFilter) {
+      return;
+    }
+    setLoading(true);
+    setStatusFilter(nextStatus);
+  };
 
   useEffect(() => {
     let cancelled = false;
-    void fetchReportsSnapshot(statusFilter).then((snapshot) => {
+    void fetchReportsSnapshot(statusFilter, 1).then((snapshot) => {
       if (!cancelled) {
-        applySnapshot(snapshot);
+        applyFirstPageSnapshot(snapshot);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [applySnapshot, refreshVersion, statusFilter]);
+  }, [applyFirstPageSnapshot, refreshVersion, statusFilter]);
 
   return (
     <SafeAreaView
@@ -169,7 +215,7 @@ export function ReportHistoryScreen({
             ]}
           >
             <Pressable
-              onPress={() => setStatusFilter(null)}
+              onPress={() => handleFilterChange(null)}
               accessibilityRole="button"
               style={[
                 styles.filterPill,
@@ -205,7 +251,7 @@ export function ReportHistoryScreen({
               return (
                 <Pressable
                   key={statusCode}
-                  onPress={() => setStatusFilter(statusCode)}
+                  onPress={() => handleFilterChange(statusCode)}
                   accessibilityRole="button"
                   style={[
                     styles.filterPill,
@@ -430,6 +476,11 @@ export function ReportHistoryScreen({
               </View>
             ) : (
               <View style={{ gap: spacing.sm }}>
+                <Text style={[typography.caption, { color: colors.textMuted }]}>
+                  Showing {reports.length} of {total}{" "}
+                  {total === 1 ? "report" : "reports"}
+                </Text>
+
                 {reports.map((report) => (
                   <ReportCard
                     key={report.id}
@@ -437,6 +488,17 @@ export function ReportHistoryScreen({
                     onPress={onSelectReport}
                   />
                 ))}
+
+                {reports.length < total ? (
+                  <Button
+                    title={loadingMore ? "Loading more..." : "Load More"}
+                    variant="secondary"
+                    disabled={loadingMore}
+                    onPress={() => void handleLoadMore()}
+                    fullWidth
+                    style={{ marginTop: spacing.xs }}
+                  />
+                ) : null}
               </View>
             )}
           </View>

@@ -13,11 +13,20 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/Button";
 import { ReportCard } from "../components/ReportCard";
-import { getHealth, listForecasts, listReports } from "../services/api";
+import {
+  ApiClientError,
+  getHealth,
+  listAlerts,
+  listForecasts,
+  listReports,
+} from "../services/api";
 import { useTheme } from "../theme";
 import {
+  getAlertLevelText,
   getDistrictLabel,
   getRiskLevelText,
+  type Alert,
+  type AlertLevel,
   type Forecast,
   type HealthResponse,
   type Report,
@@ -57,21 +66,60 @@ function getRiskColors(
   }
 }
 
+function getAlertColors(
+  level: AlertLevel,
+  colors: ReturnType<typeof useTheme>["colors"],
+): { bg: string; text: string } {
+  switch (level) {
+    case "critical":
+      return { bg: colors.dangerSoft, text: colors.danger };
+    case "warning":
+      return { bg: colors.warningSoft, text: colors.warning };
+    case "watch":
+      return { bg: colors.primarySoft, text: colors.primaryDark };
+    case "info":
+      return { bg: colors.infoSoft, text: colors.info };
+  }
+}
+
 interface DashboardSnapshot {
   health: HealthResponse | null;
   healthError: boolean;
   forecasts: Forecast[];
   forecastsError: string | null;
+  alerts: Alert[];
+  alertsNotSupported: boolean;
+  alertsError: string | null;
   recentReports: Report[];
   reportsError: string | null;
 }
 
 async function fetchDashboardSnapshot(): Promise<DashboardSnapshot> {
-  const [healthRes, forecastRes, reportsRes] = await Promise.allSettled([
-    getHealth(),
-    listForecasts({ horizonDays: 14, page: 1, pageSize: 25 }),
-    listReports({ page: 1, pageSize: 3 }),
-  ]);
+  const [healthRes, forecastRes, alertsRes, reportsRes] =
+    await Promise.allSettled([
+      getHealth(),
+      listForecasts({ horizonDays: 14, page: 1, pageSize: 25 }),
+      listAlerts({ page: 1, pageSize: 5 }),
+      listReports({ page: 1, pageSize: 3 }),
+    ]);
+
+  let alerts: Alert[] = [];
+  let alertsNotSupported = false;
+  let alertsError: string | null = null;
+
+  if (alertsRes.status === "fulfilled") {
+    alerts = alertsRes.value.items;
+  } else if (
+    alertsRes.reason instanceof ApiClientError &&
+    alertsRes.reason.status === 404
+  ) {
+    alertsNotSupported = true;
+  } else {
+    alertsError =
+      alertsRes.reason instanceof Error
+        ? alertsRes.reason.message
+        : "Unable to load alerts.";
+  }
 
   return {
     health: healthRes.status === "fulfilled" ? healthRes.value : null,
@@ -84,6 +132,9 @@ async function fetchDashboardSnapshot(): Promise<DashboardSnapshot> {
         : forecastRes.reason instanceof Error
           ? forecastRes.reason.message
           : "Unable to load district forecasts.",
+    alerts,
+    alertsNotSupported,
+    alertsError,
     recentReports:
       reportsRes.status === "fulfilled" ? reportsRes.value.items : [],
     reportsError:
@@ -115,6 +166,9 @@ export function HomeScreen({
   const [healthError, setHealthError] = useState(false);
   const [forecasts, setForecasts] = useState<Forecast[]>([]);
   const [forecastsError, setForecastsError] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [alertsNotSupported, setAlertsNotSupported] = useState(false);
+  const [alertsError, setAlertsError] = useState<string | null>(null);
   const [recentReports, setRecentReports] = useState<Report[]>([]);
   const [reportsError, setReportsError] = useState<string | null>(null);
 
@@ -123,6 +177,9 @@ export function HomeScreen({
     setHealthError(snapshot.healthError);
     setForecasts(snapshot.forecasts);
     setForecastsError(snapshot.forecastsError);
+    setAlerts(snapshot.alerts);
+    setAlertsNotSupported(snapshot.alertsNotSupported);
+    setAlertsError(snapshot.alertsError);
     setRecentReports(snapshot.recentReports);
     setReportsError(snapshot.reportsError);
     setLoading(false);
@@ -435,6 +492,134 @@ export function HomeScreen({
             )}
           </View>
 
+          {/* Public Health Alerts (GET /alerts — v0.1.0 contract-ready) */}
+          <View
+            style={[
+              styles.card,
+              shadows.card,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderRadius: radii.lg,
+                padding: spacing.lg,
+                marginTop: spacing.lg,
+              },
+            ]}
+          >
+            <View style={styles.sectionHeader}>
+              <Text style={[typography.h3, { color: colors.textPrimary }]}>
+                Public health alerts
+              </Text>
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
+                Official feed
+              </Text>
+            </View>
+
+            {loading && alerts.length === 0 && !alertsNotSupported ? (
+              <View style={[styles.centerPad, { paddingVertical: spacing.md }]}>
+                <ActivityIndicator color={colors.primary} />
+              </View>
+            ) : alertsNotSupported ? (
+              <Text
+                style={[
+                  typography.body,
+                  { color: colors.textSecondary, marginTop: spacing.xs },
+                ]}
+              >
+                Public health alerts are not yet enabled on this backend.
+              </Text>
+            ) : alertsError ? (
+              <Text
+                style={[
+                  typography.body,
+                  { color: colors.textSecondary, marginTop: spacing.xs },
+                ]}
+              >
+                Alerts are unavailable right now ({alertsError}).
+              </Text>
+            ) : alerts.length === 0 ? (
+              <Text
+                style={[
+                  typography.body,
+                  { color: colors.textSecondary, marginTop: spacing.xs },
+                ]}
+              >
+                No active alerts right now.
+              </Text>
+            ) : (
+              <View style={{ marginTop: spacing.sm, gap: spacing.xs }}>
+                {alerts.map((alert) => {
+                  const alertColors = getAlertColors(alert.level, colors);
+                  return (
+                    <View
+                      key={alert.id}
+                      style={[
+                        styles.alertItem,
+                        {
+                          backgroundColor: colors.background,
+                          borderRadius: radii.md,
+                          padding: spacing.md,
+                        },
+                      ]}
+                    >
+                      <View style={styles.sectionHeader}>
+                        <View
+                          style={[
+                            styles.riskBadge,
+                            {
+                              backgroundColor: alertColors.bg,
+                              borderRadius: radii.pill,
+                              paddingHorizontal: spacing.sm,
+                              paddingVertical: 3,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              typography.caption,
+                              { color: alertColors.text },
+                            ]}
+                          >
+                            {getAlertLevelText(alert.level)}
+                          </Text>
+                        </View>
+                        {alert.districtCode ? (
+                          <Text
+                            style={[
+                              typography.caption,
+                              { color: colors.textMuted },
+                            ]}
+                          >
+                            {getDistrictLabel(alert.districtCode)}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Text
+                        style={[
+                          typography.bodyMedium,
+                          { color: colors.textPrimary, marginTop: spacing.xs },
+                        ]}
+                      >
+                        {alert.title}
+                      </Text>
+                      <Text
+                        style={[
+                          typography.body,
+                          {
+                            color: colors.textSecondary,
+                            marginTop: spacing.xxs,
+                          },
+                        ]}
+                      >
+                        {alert.message}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+
           {/* Recent Reports (from GET /reports) */}
           <View style={{ marginTop: spacing.lg }}>
             <View style={styles.sectionHeader}>
@@ -592,4 +777,5 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   riskBadge: {},
+  alertItem: {},
 });

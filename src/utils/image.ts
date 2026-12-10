@@ -5,6 +5,7 @@ import type { ReportPhotoUpload } from "../types/contract";
 export interface PreparedPhoto extends ReportPhotoUpload {
   width?: number;
   height?: number;
+  capturedAt: string;
 }
 
 export interface PreparePhotoOptions {
@@ -42,6 +43,7 @@ export async function prepareReportPhoto(
   const maxDimension = options.maxDimension ?? DEFAULT_MAX_DIMENSION;
   const compress = options.compress ?? DEFAULT_COMPRESS;
   const timestamp = Date.now();
+  const capturedAt = new Date(timestamp).toISOString();
 
   try {
     const context = ImageManipulator.manipulate(uri, {
@@ -70,6 +72,7 @@ export async function prepareReportPhoto(
       type: "image/jpeg",
       width: saved.width,
       height: saved.height,
+      capturedAt,
     };
   } catch {
     const fallback = inferFallbackMimeType(uri);
@@ -79,6 +82,7 @@ export async function prepareReportPhoto(
       type: fallback.type,
       width: options.originalWidth,
       height: options.originalHeight,
+      capturedAt,
     };
   }
 }
