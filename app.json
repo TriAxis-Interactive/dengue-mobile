@@ -9,7 +9,22 @@
     "splash": {
       "backgroundColor": "#0D7C66"
     },
-    "plugins": ["expo-splash-screen"],
+    "plugins": [
+      "expo-splash-screen",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow Dengue Watch to take photos of potential mosquito breeding sites.",
+          "photosPermission": "Allow Dengue Watch to choose breeding-site photos from your library."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Dengue Watch to attach your location to breeding-site reports."
+        }
+      ]
+    ],
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "lk.triaxis.denguewatch"
