@@ -33,7 +33,9 @@ Public backend paths: see `dengue-backend/README.md` (ssg1113). Org rules: `deng
 
 ## Pinned contract
 
-Pin `dengue-shared` tag **`v0.1.0`** (or newer). Prefer OpenAPI codegen; until then use `@dengue-aware/shared` enums from `dengue-shared/packages/ts`.
+Pinned: **`dengue-shared` git tag `v0.1.0`** ([ADR 008](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/blob/v0.1.0/docs/decisions/008-lock-openapi-v0.1.0-web-aligns.md)).  
+Repo: https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/tree/v0.1.0  
+Prefer OpenAPI codegen from that tag; until then use `@dengue-aware/shared` enums.
 
 ## How this app gets data
 
