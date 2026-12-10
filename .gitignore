@@ -12,10 +12,17 @@
 # Dependencies & native builds
 node_modules/
 .expo/
+.expo-shared/
 dist/
 web-build/
 android/app/build/
+android/.gradle/
 ios/build/
+ios/Pods/
+coverage/
+*.tsbuildinfo
+.eslintcache
+expo-env.d.ts
 *.jks
 *.p8
 *.p12
@@ -25,6 +32,7 @@ ios/build/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.log
 
 # OS
 .DS_Store

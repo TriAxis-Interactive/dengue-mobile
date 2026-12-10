@@ -1,1 +1,25 @@
-{}
+{
+  "expo": {
+    "name": "Dengue Watch",
+    "slug": "dengue-watch",
+    "scheme": "denguewatch",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#0D7C66"
+    },
+    "plugins": ["expo-splash-screen"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "lk.triaxis.denguewatch"
+    },
+    "android": {
+      "package": "lk.triaxis.denguewatch",
+      "adaptiveIcon": {
+        "backgroundColor": "#0D7C66"
+      },
+      "edgeToEdgeEnabled": true
+    }
+  }
+}
