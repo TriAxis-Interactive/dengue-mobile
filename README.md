@@ -42,9 +42,9 @@ Citizen → dengue-mobile → POST /v1/reports (multipart)
                        → dengue-web shows report + CNN
 ```
 
-- **Do not** upload to S3 from the app.  
-- **Do not** call `/internal/ml/*`.  
-- After submit, use the `201` body or a follow-up `GET /reports/{id}` for canonical status (CNN may arrive later).
+- **Do not** upload to S3 from the app. Photos are stored by the backend; the app only sends multipart `POST /reports`.  
+- **Do not** call `/internal/ml/*` or use S3 keys. Load images from the returned HTTP `photoUrl` (`GET /media/reports/{id}/photo`).  
+- After submit, use the `201` body or a follow-up `GET /reports/{id}` for canonical status (CNN may arrive later). Reports survive backend restart via hub JSON stores.
 
 **Backend evidence that the API is ready:** `dengue-backend` implements `POST /reports`, serves `GET /media/reports/{id}/photo`, and enqueues pending CNN (`tests/test_reports.py`, `tests/test_cnn.py`).
 
@@ -127,7 +127,7 @@ npx expo start
 |----------|---------|
 | `EXPO_PUBLIC_API_BASE_URL` | Backend `/v1` base (default `http://localhost:8000/v1`) |
 
-Backend CORS should allow the Expo origin (often `http://localhost:8081`). Align `SERVICE_TOKEN` only on ML/backend — not in the mobile app.
+Backend CORS allows Expo origins (`http://localhost:8081`, `http://127.0.0.1:8081`, `http://localhost:19006`). Align `SERVICE_TOKEN` only on ML/backend — not in the mobile app. `GET /alerts` returns an empty list stub.
 
 ---
 
