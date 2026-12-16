@@ -7,10 +7,12 @@ import { BottomTabBar, type MainTab } from "./src/components/BottomTabBar";
 import { useOfflineQueue } from "./src/hooks/useOfflineQueue";
 import { CameraReportScreen } from "./src/screens/CameraReportScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
+import { LoginScreen } from "./src/screens/LoginScreen";
 import { ReportDetailScreen } from "./src/screens/ReportDetailScreen";
 import { ReportHistoryScreen } from "./src/screens/ReportHistoryScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
 import { WelcomeScreen } from "./src/screens/WelcomeScreen";
+import { restoreSession } from "./src/services/auth";
 import { ThemeProvider } from "./src/theme";
 import type { Report } from "./src/types/contract";
 
@@ -18,7 +20,7 @@ ExpoSplashScreen.preventAutoHideAsync().catch(() => {
   // Ignore on platforms or environments where native splash auto-hide is unsupported.
 });
 
-type AppStage = "splash" | "welcome" | "app";
+type AppStage = "splash" | "welcome" | "login" | "app";
 
 export default function App(): React.ReactElement {
   const [stage, setStage] = useState<AppStage>("splash");
@@ -51,8 +53,12 @@ export default function App(): React.ReactElement {
     const subscription = BackHandler.addEventListener(
       "hardwareBackPress",
       () => {
-        if (stage !== "app") {
+        if (stage !== "app" && stage !== "login") {
           return false;
+        }
+        if (stage === "login") {
+          setStage("welcome");
+          return true;
         }
         if (selectedReport) {
           setSelectedReport(null);
@@ -70,10 +76,16 @@ export default function App(): React.ReactElement {
   }, [activeTab, selectedReport, stage]);
 
   const handleSplashFinish = useCallback(() => {
-    setStage("welcome");
+    void restoreSession().then((token) => {
+      setStage(token ? "app" : "welcome");
+    });
   }, []);
 
   const handleGetStarted = useCallback(() => {
+    setStage("login");
+  }, []);
+
+  const handleLoggedIn = useCallback(() => {
     setStage("app");
   }, []);
 
@@ -98,6 +110,8 @@ export default function App(): React.ReactElement {
           <SplashScreen onFinish={handleSplashFinish} />
         ) : stage === "welcome" ? (
           <WelcomeScreen onGetStarted={handleGetStarted} />
+        ) : stage === "login" ? (
+          <LoginScreen onLoggedIn={handleLoggedIn} />
         ) : selectedReport ? (
           <ReportDetailScreen
             report={selectedReport}

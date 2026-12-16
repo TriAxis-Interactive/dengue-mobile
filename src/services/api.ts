@@ -45,6 +45,13 @@ export interface ListReportsParams {
   status?: ReportStatus;
 }
 
+export interface LoginResponse {
+  accessToken: string;
+  tokenType: "Bearer";
+  role: "citizen" | "officer";
+  expiresIn: number;
+}
+
 export interface ListForecastsParams {
   districtCode?: DistrictCode;
   horizonDays?: number;
@@ -222,6 +229,22 @@ async function requestJson<T>(
   }
 
   return parsed as T;
+}
+
+export function login(
+  username: string,
+  password: string,
+  options?: RequestOptions,
+): Promise<LoginResponse> {
+  return requestJson<LoginResponse>(
+    "/auth/login",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    },
+    { ...options, authToken: "" },
+  );
 }
 
 export function getHealth(options?: RequestOptions): Promise<HealthResponse> {
