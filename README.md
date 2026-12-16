@@ -142,14 +142,9 @@ Report/CNN APIs: [`dengue-backend` README](https://github.com/TriAxis-Interactiv
 
 ---
 
-## Team ownership
+## Branches
 
-| GitHub | Role |
-|--------|------|
-| **ssg1113** | Primary owner — citizen UI and public API usage |
-| **ashmax77** | Does not own this app; CNN results appear asynchronously via backend |
-
-**Branches:** `mobile/<topic>` (e.g. `mobile/camera-report`).
+`mobile/<topic>` (e.g. `mobile/camera-report`). CNN results appear asynchronously via backend.
 
 ---
 
