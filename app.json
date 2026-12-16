@@ -6,7 +6,10 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
     "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
       "backgroundColor": "#0D7C66"
     },
     "plugins": [
@@ -23,7 +26,8 @@
         {
           "locationWhenInUsePermission": "Allow Dengue Watch to attach your location to breeding-site reports."
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "ios": {
       "supportsTablet": false,
@@ -32,6 +36,7 @@
     "android": {
       "package": "lk.triaxis.denguewatch",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0D7C66"
       },
       "edgeToEdgeEnabled": true

@@ -165,6 +165,45 @@ describe("offlineQueueCore", () => {
     assert.equal((await queue.getQueuedReports()).length, 0);
   });
 
+  it("copies queued photos to a durable URI that flush can still submit", async () => {
+    const storage = createMemoryStorage();
+    const files = new Map<string, string>([["file:///tmp/site.jpg", "photo-bytes"]]);
+    const submittedUris: string[] = [];
+
+    const queue = createOfflineQueue({
+      storage,
+      copyPhoto: async (uri: string, localId: string) => {
+        const durable = `file:///docs/queued/${localId}.jpg`;
+        const bytes = files.get(uri);
+        if (!bytes) {
+          throw new Error("source photo missing");
+        }
+        files.set(durable, bytes);
+        return durable;
+      },
+      submitReport: async (payload) => {
+        submittedUris.push(payload.photo.uri);
+        if (!files.has(payload.photo.uri)) {
+          throw new Error("queued photo missing");
+        }
+        return makeReport();
+      },
+      fetchReports: async () => ({
+        items: [],
+        pagination: { page: 1, pageSize: 50, total: 0 },
+      }),
+    });
+
+    await queue.enqueueReport(makePayload());
+    const queued = await queue.getQueuedReports();
+    assert.equal(queued[0].payload.photo.uri.startsWith("file:///docs/queued/"), true);
+
+    files.delete("file:///tmp/site.jpg");
+    const result = await queue.flushOfflineQueue();
+    assert.equal(result.synced.length, 1);
+    assert.equal(submittedUris[0], queued[0].payload.photo.uri);
+  });
+
   it("coalesces concurrent flushOfflineQueue calls so uploads do not duplicate", async () => {
     const storage = createMemoryStorage();
     let postCalls = 0;

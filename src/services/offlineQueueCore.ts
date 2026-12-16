@@ -37,6 +37,7 @@ export interface OfflineQueueDeps {
     params?: ListReportsParams,
     options?: RequestOptions,
   ) => Promise<ReportListResponse>;
+  copyPhoto?: (uri: string, localId: string) => Promise<string>;
   storageKey?: string;
 }
 
@@ -131,9 +132,16 @@ export function createOfflineQueue(deps: OfflineQueueDeps) {
     lastError?: string,
   ): Promise<QueuedReport> {
     const existing = await getQueuedReports();
+    const localId = `queued-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const durableUri = deps.copyPhoto
+      ? await deps.copyPhoto(payload.photo.uri, localId)
+      : payload.photo.uri;
     const entry: QueuedReport = {
-      localId: `queued-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      payload,
+      localId,
+      payload: {
+        ...payload,
+        photo: { ...payload.photo, uri: durableUri },
+      },
       queuedAt: new Date().toISOString(),
       attempts: 1,
       lastError,

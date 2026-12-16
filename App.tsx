@@ -13,6 +13,7 @@ import { ReportHistoryScreen } from "./src/screens/ReportHistoryScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
 import { WelcomeScreen } from "./src/screens/WelcomeScreen";
 import { restoreSession } from "./src/services/auth";
+import "./src/services/notifications";
 import { ThemeProvider } from "./src/theme";
 import type { Report } from "./src/types/contract";
 
