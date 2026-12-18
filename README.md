@@ -4,7 +4,7 @@ Citizen **reporting app** for the Dengue Early-Warning system (Sri Lanka).
 
 Members of the public photograph possible mosquito breeding sites and submit reports so authorities can investigate. Photos and metadata go to [`dengue-backend`](https://github.com/TriAxis-Interactive/dengue-backend). CNN scoring happens asynchronously after the hub stores the photo. The app never talks to S3 or [`dengue-ml`](https://github.com/TriAxis-Interactive/dengue-ml) directly.
 
-Citizens sign in with `POST /auth/login` (OpenAPI `0.1.2`) before using the app. The access token is stored in AsyncStorage and sent as a Bearer JWT. Citizen JWTs cannot call `GET /forecasts`. Last tagged pin: [`dengue-shared` `v0.1.1`](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/tree/v0.1.1) until `v0.1.2` is tagged.
+Citizens sign in with `POST /auth/login` before using the app. The access token is stored in AsyncStorage and sent as a Bearer JWT. Citizen JWTs cannot call `GET /forecasts`. Contract pin: [`dengue-shared` `v0.1.2`](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/tree/v0.1.2).
 
 ---
 
@@ -102,7 +102,7 @@ Backend CORS allows Expo origins (`http://localhost:8081`, `http://127.0.0.1:808
 
 ## Pinned contract
 
-Implementation follows OpenAPI **`0.1.2`** login plus the HITL/media routes from [`v0.1.1`](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/tree/v0.1.1). Prefer a tagged `v0.1.2` pin after that tag is published.
+**`dengue-shared` tag [`v0.1.2`](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/tree/v0.1.2)** — login ([ADR 013](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/blob/v0.1.2/docs/decisions/013-openapi-v0.1.2-login.md)) plus HITL/media ([ADR 012](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/blob/v0.1.2/docs/decisions/012-openapi-v0.1.1-hitl-media.md)).
 
 System overview: [`dengue-shared` README](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka#readme).  
 Report/CNN APIs: [`dengue-backend` README](https://github.com/TriAxis-Interactive/dengue-backend#readme).
