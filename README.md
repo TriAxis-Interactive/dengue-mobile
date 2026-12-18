@@ -4,7 +4,7 @@ Citizen **reporting app** for the Dengue Early-Warning system (Sri Lanka).
 
 Members of the public photograph possible mosquito breeding sites and submit reports so authorities can investigate. Photos and metadata go to [`dengue-backend`](https://github.com/TriAxis-Interactive/dengue-backend). CNN scoring happens asynchronously after the hub stores the photo. The app never talks to S3 or [`dengue-ml`](https://github.com/TriAxis-Interactive/dengue-ml) directly.
 
-Citizens sign in with `POST /auth/login` before using the app. The access token is stored in AsyncStorage and sent as a Bearer JWT. Citizen JWTs cannot call `GET /forecasts`. Contract pin: [`dengue-shared` `v0.1.2`](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/tree/v0.1.2).
+Citizens sign in with `POST /auth/login` before using the app. The access token is stored in AsyncStorage and sent as a Bearer JWT. Citizen JWTs cannot call `GET /forecasts`. Contract pin: [`dengue-shared` `v0.1.3`](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/tree/v0.1.3).
 
 ---
 
@@ -102,7 +102,7 @@ Backend CORS allows Expo origins (`http://localhost:8081`, `http://127.0.0.1:808
 
 ## Pinned contract
 
-**`dengue-shared` tag [`v0.1.2`](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/tree/v0.1.2)** — login ([ADR 013](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/blob/v0.1.2/docs/decisions/013-openapi-v0.1.2-login.md)) plus HITL/media ([ADR 012](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/blob/v0.1.2/docs/decisions/012-openapi-v0.1.1-hitl-media.md)).
+**`dengue-shared` tag [`v0.1.3`](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/tree/v0.1.3)** — officer triage ([ADR 014](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/blob/v0.1.3/docs/decisions/014-openapi-v0.1.3-triage.md)) plus login ([ADR 013](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/blob/v0.1.3/docs/decisions/013-openapi-v0.1.2-login.md)) and HITL/media ([ADR 012](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka/blob/v0.1.3/docs/decisions/012-openapi-v0.1.1-hitl-media.md)).
 
 System overview: [`dengue-shared` README](https://github.com/TriAxis-Interactive/dengue-aware-Sri-Lanka#readme).  
 Report/CNN APIs: [`dengue-backend` README](https://github.com/TriAxis-Interactive/dengue-backend#readme).
